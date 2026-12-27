@@ -1,0 +1,67 @@
+name: publish-custom-build
+
+on:
+  push:
+    tags:
+      - 'custom-build-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Base version (defaults to the root package.json version)'
+        required: false
+        type: string
+      suffix:
+        description: 'Prerelease suffix, for example murz or murz.1'
+        required: true
+        type: string
+      dry_run:
+        description: 'Dry run: build and pack without publishing'
+        required: false
+        default: false
+        type: boolean
+
+env:
+  DO_NOT_TRACK: 1
+  NEXT_TELEMETRY_DISABLED: 1
+
+concurrency:
+  group: publish-custom-build-${{ github.event_name == 'workflow_dispatch' && inputs.suffix || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: publish-custom-build
+    if: github.repository != 'payloadcms/payload'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Publish custom build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_SUFFIX: ${{ inputs.suffix }}
+          INPUT_VERSION: ${{ inputs.version }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            args=(--suffix "$INPUT_SUFFIX")
+            if [[ -n "$INPUT_VERSION" ]]; then
+              args+=(--version "$INPUT_VERSION")
+            fi
+            if [[ "$INPUT_DRY_RUN" == "true" ]]; then
+              args+=(--dry-run)
+            fi
+            pnpm runts ./tools/scripts/src/publish-custom-build.ts "${args[@]}"
+          else
+            pnpm runts ./tools/scripts/src/publish-custom-build.ts --from-tag "$GITHUB_REF_NAME"
+          fi
