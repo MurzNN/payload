@@ -22,6 +22,13 @@ export const allDatabaseAdapters = {
   export const databaseAdapter = mongooseAdapter({
     ${mongooseAdapterArgs}
   })`,
+  'mongodb-uuid': `
+  import { mongooseAdapter } from '@payloadcms/db-mongodb'
+
+  export const databaseAdapter = mongooseAdapter({
+    idType: 'uuid',
+    ${mongooseAdapterArgs}
+  })`,
   // mongodb-atlas uses Docker-based MongoDB Atlas Local (all-in-one with search)
   // Start with: pnpm docker:start (or --profile mongodb-atlas for just this service)
   // Runs on port 27019 to avoid conflicts with mongodb
