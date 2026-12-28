@@ -221,6 +221,49 @@ describe('sanitizeFields', () => {
         expect(sanitizedField.labels).toBeUndefined()
       })
 
+      it('should not add the array row id to a group that reuses the same fields array', async () => {
+        const sharedFields: Field[] = [
+          {
+            name: 'countryCode',
+            type: 'text',
+          },
+        ]
+
+        const sanitizedFields = await sanitizeFields({
+          config,
+          collectionConfig,
+          fields: [
+            {
+              name: 'address',
+              type: 'group',
+              fields: sharedFields,
+            },
+            {
+              name: 'addressesAdditional',
+              type: 'array',
+              fields: sharedFields,
+            },
+          ],
+          validRelationships: [],
+        })
+
+        const groupField = sanitizedFields[0]
+        const arrayField = sanitizedFields[1] as ArrayField
+
+        expect(
+          groupField && 'fields' in groupField
+            ? groupField.fields.map((field) => 'name' in field && field.name)
+            : [],
+        ).toStrictEqual(['countryCode'])
+        expect(arrayField.fields.map((field) => 'name' in field && field.name)).toStrictEqual([
+          'countryCode',
+          'id',
+        ])
+        expect(sharedFields.map((field) => 'name' in field && field.name)).toStrictEqual([
+          'countryCode',
+        ])
+      })
+
       it('should allow label opt-out for blocks', async () => {
         const fields: Field[] = [
           {
