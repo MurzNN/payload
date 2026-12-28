@@ -111,7 +111,13 @@ async function main() {
   try {
     if (!args.skipBuild) {
       header('Building packages')
-      execSync('pnpm run build:all', execOpts)
+      // `pnpm runts` disables Node type stripping for this process tree.
+      // Payload's `prepare.mjs` imports `publishList.ts` with plain Node, so the
+      // monorepo build must run with the same NODE_OPTIONS as official CI.
+      execSync('pnpm run build:all', {
+        ...execOpts,
+        env: envForPayloadBuild(),
+      })
     }
 
     if (!args.dryRun) {
@@ -552,6 +558,25 @@ async function writeGitHubSummary(snippet: string): Promise<void> {
   }
 
   await fs.appendFile(summaryPath, `## Custom Payload build\n\n\`\`\`\n${snippet}\`\`\`\n`)
+}
+
+/**
+ * Keep `runts` flags on the publish script itself, but do not pass
+ * `--no-experimental-strip-types` into `pnpm run build:all`.
+ */
+function envForPayloadBuild(): NodeJS.ProcessEnv {
+  const env = { ...process.env }
+  const nodeOptions = env.NODE_OPTIONS?.split(/\s+/).filter(
+    (option) => option && option !== '--no-experimental-strip-types',
+  )
+
+  if (nodeOptions?.length) {
+    env.NODE_OPTIONS = nodeOptions.join(' ')
+  } else {
+    delete env.NODE_OPTIONS
+  }
+
+  return env
 }
 
 function header(message: string): void {
